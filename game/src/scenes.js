@@ -96,13 +96,15 @@ if (name === 'bridge') {
     makeBox(world, 180, CFG.GROUND_Y - 22, 44, 'box');
     const anchor = makePin(world, 520, 640);
     makeSpring(world, anchor, armB);
-    // Payload mid-flight: 36 frozen frames carry it to just short of
-    // the ring, descending. Velocity set via previous position; the step
+    // Payload mid-flight: 36 frozen frames carry it right onto the
+    // ring's edge, still descending. Velocity set via previous position; the step
     // runs two substeps, so each substep carries half the step's velocity.
+    // Launch tuned so the arc clips the ring (closest approach ~45 px
+    // from its centre, inside the 46 px radius) instead of falling short.
     const p = state.payload.p;
     p.x = 820; p.y = 340;
-    p.px = 820 - (280 * CFG.DT) / 2;
-    p.py = 340 - (-200 * CFG.DT) / 2;
+    p.px = 820 - (315 * CFG.DT) / 2;
+    p.py = 340 - (-225 * CFG.DT) / 2;
     // Two crates as yard scenery, flat on the ground where they stay.
     makeBox(world, 850, CFG.GROUND_Y - 22, 44, 'box');
     makeBox(world, 950, CFG.GROUND_Y - 22, 44, 'box');
