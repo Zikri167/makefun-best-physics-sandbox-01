@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crumbleworks Yard — physics sandbox</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #1c2130; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: #e8ecf3; overflow: hidden;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  #topbar {
+    width: 1280px; max-width: 100vw; display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; background: #232838; border-bottom: 2px solid #39415c;
+  }
+  #topbar h1 { font-size: 17px; letter-spacing: 0.5px; color: #ffd94a; white-space: nowrap; }
+  #topbar h1 span { color: #8fb6d9; font-weight: 400; font-size: 12px; }
+  .modes { display: flex; gap: 4px; margin-left: 8px; }
+  .btn {
+    background: #313852; color: #dfe6ef; border: 1px solid #4a5470;
+    border-radius: 6px; padding: 6px 10px; font-size: 12.5px; cursor: pointer;
+  }
+  .btn:hover { background: #3d4560; }
+  .btn.active { background: #ffd94a; color: #22242a; border-color: #ffd94a; font-weight: 700; }
+  #score { margin-left: auto; font-size: 13px; font-weight: 600; color: #ffe9b0; white-space: nowrap; }
+  #stage { position: relative; width: 1280px; max-width: 100vw; }
+  canvas { display: block; width: 1280px; max-width: 100vw; height: 720px; max-height: calc(100vh - 150px); background: #2b3a55; cursor: crosshair; }
+  #toolbar {
+    position: absolute; left: 10px; top: 10px; display: flex; flex-direction: column; gap: 5px;
+    background: rgba(28, 33, 48, 0.88); border: 1px solid #4a5470; border-radius: 10px; padding: 8px;
+  }
+  #toolbar .group-label { font-size: 10px; letter-spacing: 1px; color: #8b93a5; text-transform: uppercase; margin-top: 2px; }
+  #toolbar .btn { text-align: left; padding: 6px 9px; font-size: 12.5px; display: flex; justify-content: space-between; gap: 10px; }
+  #toolbar .btn .k { color: #8b93a5; font-size: 11px; }
+  #toolbar .btn.active .k { color: #22242a; }
+  #toolbar .btn.danger.active { background: #ff6b5e; border-color: #ff6b5e; color: #fff; }
+  #hud {
+    position: absolute; right: 10px; top: 10px; background: rgba(28, 33, 48, 0.88);
+    border: 1px solid #4a5470; border-radius: 10px; padding: 8px 12px; font-size: 12px; min-width: 190px;
+  }
+  #hud .row { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+  #hud .row b { color: #ffe9b0; }
+  #stress-track { height: 8px; background: #39415c; border-radius: 4px; overflow: hidden; margin-top: 4px; }
+  #stress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #4f7ea8, #f2c230, #d63030); transition: width 0.15s; }
+  #banner {
+    position: absolute; left: 50%; top: 86px; transform: translateX(-50%);
+    background: rgba(255, 217, 74, 0.95); color: #22242a; font-weight: 800; font-size: 20px;
+    padding: 10px 22px; border-radius: 10px; box-shadow: 0 4px 24px rgba(0,0,0,0.45); white-space: nowrap;
+  }
+  #status {
+    width: 1280px; max-width: 100vw; padding: 7px 12px; font-size: 13px; color: #b9c2d4;
+    background: #232838; border-top: 2px solid #39415c; text-align: center;
+  }
+  #toast {
+    position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
+    background: rgba(28, 33, 48, 0.92); border: 1px solid #4a5470; border-radius: 8px;
+    padding: 8px 16px; font-size: 14px; font-weight: 600;
+  }
+  #help {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    background: rgba(28, 33, 48, 0.97); border: 1px solid #4a5470; border-radius: 12px;
+    padding: 20px 24px; font-size: 14px; line-height: 1.7; width: 460px; max-width: 90vw;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.6);
+  }
+  #help h2 { color: #ffd94a; font-size: 18px; margin-bottom: 8px; }
+  #help kbd { background: #39415c; border-radius: 4px; padding: 1px 7px; font-family: inherit; }
+  .hidden { display: none !important; }
+  /* Screenshot mode (?scene=…): pure 1280x720 stage, no topbar/status. */
+  body.shot #topbar, body.shot #status { display: none; }
+  body.shot canvas { max-height: 720px; }
+</style>
+</head>
+<body>
+  <div id="topbar">
+    <h1>🏗️ Crumbleworks Yard <span>physics sandbox</span></h1>
+    <div class="modes">
+      <button class="btn" data-mode="free">Free Play</button>
+      <button class="btn" data-mode="bridge">Bridge the Gap</button>
+      <button class="btn" data-mode="tower">Skyhook Tower</button>
+      <button class="btn" data-mode="catapult">Catapult Run</button>
+    </div>
+    <span id="score">Score 0 · Best 0</span>
+  </div>
+
+  <div id="stage">
+    <canvas id="game"></canvas>
+    <div id="toolbar">
+      <div class="group-label">Build</div>
+      <button class="btn" data-tool="select">Select / Move <span class="k">1</span></button>
+      <button class="btn" data-tool="beam">Beam <span class="k">2</span></button>
+      <button class="btn" data-tool="box">Box <span class="k">3</span></button>
+      <button class="btn" data-tool="ball">Ball <span class="k">4</span></button>
+      <button class="btn" data-tool="wheel">Wheel <span class="k">5</span></button>
+      <button class="btn" data-tool="rope">Rope <span class="k">6</span></button>
+      <button class="btn" data-tool="spring">Spring <span class="k">7</span></button>
+      <button class="btn" data-tool="pin">Pin / Anchor <span class="k">8</span></button>
+      <button class="btn danger" data-tool="bomb">💣 Bomb <span class="k">9</span></button>
+      <div class="group-label">Test</div>
+      <button class="btn" id="play-btn">▶ Play</button>
+      <button class="btn" id="reset-btn">↺ Reset</button>
+      <button class="btn" id="clear-btn">✕ Clear</button>
+      <button class="btn" id="mute-btn">🔊 Sound</button>
+      <button class="btn" id="help-btn">? Help</button>
+    </div>
+    <div id="hud">
+      <div class="row"><span>Parts</span><b id="parts">Parts 0 · Beams 0</b></div>
+      <div class="row"><span>Stress</span></div>
+      <div id="stress-track"><div id="stress-fill"></div></div>
+      <div class="row" style="margin-top:6px"><span>Tip</span><span>Space = play</span></div>
+    </div>
+    <div id="banner" class="hidden"></div>
+    <div id="toast" class="hidden"></div>
+    <div id="help" class="hidden">
+      <h2>How to play</h2>
+      <p><b>Build</b> with the toolbar: drag beams between points, drop boxes,
+      balls and wheels, pin anchors, tie ropes and springs. Parts snap to the grid.</p>
+      <p><b>Test</b> with Space or Play: gravity, wind and weight do the rest.
+      Beams glow amber, then red, as they strain — red means it is about to snap.</p>
+      <p><b>Challenges:</b> bridge the gap for the cart, touch the star with a tower,
+      or launch the payload into the ring.</p>
+      <p><kbd>1</kbd>–<kbd>9</kbd> tools · <kbd>Space</kbd> play/pause · <kbd>R</kbd> reset ·
+      <kbd>C</kbd> clear · <kbd>G</kbd> flip gravity · <kbd>W</kbd> wind gust ·
+      <kbd>M</kbd> mute · <kbd>H</kbd> help · wheel zooms.</p>
+      <p><button class="btn" id="close-help">Close</button></p>
+    </div>
+  </div>
+
+  <div id="status">Loading…</div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
